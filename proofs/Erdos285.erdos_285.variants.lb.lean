@@ -14,8 +14,7 @@ lemma OMA.strictMono_gap {k : ℕ} (n : Fin (k + 1) → ℕ) (hn : StrictMono n)
   induction d with
   | zero =>
     intro i j hij
-    have : i = j := Fin.ext (by omega)
-    rw [this]
+    obtain rfl : i = j := Fin.ext (by omega)
     omega
   | succ d ih =>
     intro i j hij
@@ -38,10 +37,7 @@ denominator `N`, then the denominators are at most `N - k, …, N`, so the sum i
 lemma OMA.key {k : ℕ} (n : Fin (k + 1) → ℕ) (hn : StrictMono n) (h0 : 0 ∉ Set.range n)
     (hsum : 1 = ∑ i, (1 : ℝ) / n i) :
     exp 1 * ((k : ℝ) + 1) - (exp 1 - 1) ≤ (exp 1 - 1) * (n (Fin.last k) : ℝ) := by
-  have hpos : ∀ i, 1 ≤ n i := by
-    intro i
-    by_contra hcon
-    exact h0 ⟨i, by omega⟩
+  have hpos : ∀ i, 1 ≤ n i := fun i => Nat.one_le_iff_ne_zero.2 fun h => h0 ⟨i, h⟩
   have hgap : ∀ i : Fin (k + 1), n i + (k - i.val) ≤ n (Fin.last k) := by
     intro i
     exact OMA.strictMono_gap n hn (k - i.val) i (Fin.last k) (by have := i.isLt; simp; omega)
@@ -56,17 +52,13 @@ lemma OMA.key {k : ℕ} (n : Fin (k + 1) → ℕ) (hn : StrictMono n) (h0 : 0 �
       log ((m : ℝ) + ((i.val + 1 : ℕ) : ℝ)) - log ((m : ℝ) + ((i.val : ℕ) : ℝ)) ≤
         (1 : ℝ) / n i := by
     intro i
-    have hle : n i ≤ m + i.val := by have := hgap i; have := i.isLt; omega
-    have hle' : (n i : ℝ) ≤ (m : ℝ) + (i.val : ℝ) := by exact_mod_cast hle
+    have := hgap i
+    have := i.isLt
+    have hle : (n i : ℝ) ≤ m + i.val := by exact_mod_cast (by omega : n i ≤ m + i.val)
     have hni : (0 : ℝ) < n i := by exact_mod_cast hpos i
-    have hx : (0 : ℝ) < (m : ℝ) + (i.val : ℝ) := by linarith
-    have h1 := OMA.log_step ((m : ℝ) + (i.val : ℝ)) hx
-    have h2 : (1 : ℝ) / ((m : ℝ) + (i.val : ℝ)) ≤ 1 / n i :=
-      one_div_le_one_div_of_le hni hle'
-    have h3 : (m : ℝ) + ((i.val + 1 : ℕ) : ℝ) = (m : ℝ) + (i.val : ℝ) + 1 := by
-      push_cast; ring
-    rw [h3]
-    linarith
+    push_cast
+    rw [← add_assoc]
+    linarith [OMA.log_step (m + i.val) (by linarith), one_div_le_one_div_of_le hni hle]
   have hsumle : ∑ i : Fin (k + 1),
       (log ((m : ℝ) + ((i.val + 1 : ℕ) : ℝ)) - log ((m : ℝ) + ((i.val : ℕ) : ℝ))) ≤
         ∑ i : Fin (k + 1), (1 : ℝ) / n i :=
@@ -97,9 +89,7 @@ lemma OMA.key {k : ℕ} (n : Fin (k + 1) → ℕ) (hn : StrictMono n) (h0 : 0 �
 
 theorem OMA.solution : type_of% @Erdos285.erdos_285.variants.lb := by
   intro f S hS h
-  have he : (1 : ℝ) < exp 1 := by
-    have := add_one_lt_exp (show (1 : ℝ) ≠ 0 by norm_num)
-    linarith
+  have he : (1 : ℝ) < exp 1 := one_lt_exp_iff.2 one_pos
   refine ⟨fun k => (-(exp 1 - 1) / exp 1) / ((k : ℝ) + 1), ?_, ?_⟩
   · show (fun k : ℕ => (-(exp 1 - 1) / exp 1) / ((k : ℝ) + 1)) =o[Filter.atTop]
       (fun _ : ℕ => (1 : ℝ))
