@@ -250,6 +250,7 @@ The run takes a few seconds.
 *Separate checks, not part of the proof and not in `run.py`.*
 
 - Lemma 8 and the crossing claim of Section 8 were tested on about 89,000 random patches with sides of 4 to 10 sites. Heights were ignored: every cell got an arbitrary pair (π⁻,π⁺) allowed by (N1) and (N2), or by (N2*) when (t,w) = (+,−), in the order of Section 7. The cyclic order of the edges was computed from the embedded lattice. No doubly open edge, no alternating site, and no minus crossing together with a plus crossing in the other direction occurred, while about 15,000 patches had a minus crossing and about 15,000 a plus crossing. With the switch to (N2*) disabled, the same test on about 46,000 patches found 395,727 alternating sites and 12,461 simultaneous crossings.
+- A second implementation of Section 4 (60-digit floating point, written separately from `run.py`) tested the coupling condition of Lemma 5 for all 2437 triples with |h_i| ≤ 14 and at least one height 0. The smallest slack is 3.47·10⁻¹⁴ at (0,0,0), the margin of C1.
 - Slightly below the threshold in β the coupling of Lemma 5 fails (floating point, at (0,0,0) or (0,0,1)).
 - With J = β, C1 becomes r² ≥ 1/2, the condition of #334926, and C2–C6 hold there with margins ≥ 0.1.
 
