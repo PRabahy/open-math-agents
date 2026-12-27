@@ -1,8 +1,11 @@
 import OMAStatements.S_oeis_a396808
-import Mathlib.Data.ZMod.Basic
+import Mathlib.FieldTheory.Finite.Basic
+import Mathlib.RingTheory.PowerSeries.Expand
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/37748
+-- Source: https://oeis.org/A396808
 -- Original proof by @Volkopat.
 namespace OMA.P_oeis_a396808
 
@@ -10,71 +13,21 @@ open PowerSeries
 
 private abbrev Series := PowerSeries (ZMod 2)
 
-private lemma coeff_sq_zmod2 (f : PowerSeries (ZMod 2)) (n : ℕ) :
-    PowerSeries.coeff n (f ^ 2) = if Even n then PowerSeries.coeff (n / 2) f else 0 := by
-  rw [sq, PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ
-    (fun i j => PowerSeries.coeff i f * PowerSeries.coeff j f)]
-  let t : ℕ → ZMod 2 := fun i => PowerSeries.coeff i f * PowerSeries.coeff (n - i) f
-  have hsym : ∀ i ≤ n, t (n - i) = t i := by
-    intro i hi; dsimp only [t]; rw [Nat.sub_sub_self hi, mul_comm]
-  let L := (Finset.range (n + 1)).filter (fun i => i < n - i)
-  let R := (Finset.range (n + 1)).filter (fun i => n - i < i)
-  let M := (Finset.range (n + 1)).filter (fun i => i = n - i)
-  have hpart : Finset.range (n + 1) = L ∪ (R ∪ M) := by
-    ext i; simp only [L, R, M, Finset.mem_union, Finset.mem_filter, Finset.mem_range]
-    constructor
-    · intro hi
-      rcases lt_trichotomy i (n - i) with h | h | h
-      · exact Or.inl ⟨hi, h⟩
-      · exact Or.inr (Or.inr ⟨hi, h⟩)
-      · exact Or.inr (Or.inl ⟨hi, h⟩)
-    · rintro (⟨hi, _⟩ | ⟨hi, _⟩ | ⟨hi, _⟩) <;> exact hi
-  have hd1 : Disjoint L (R ∪ M) := by
-    rw [Finset.disjoint_left]; intro i h1 h2
-    simp only [L, R, M, Finset.mem_union, Finset.mem_filter] at h1 h2; omega
-  have hd2 : Disjoint R M := by
-    rw [Finset.disjoint_left]; intro i h1 h2
-    simp only [R, M, Finset.mem_filter] at h1 h2; omega
-  have hLR : ∑ i ∈ L, t i = ∑ i ∈ R, t i := by
-    refine Finset.sum_bij (fun i _ => n - i) ?_ ?_ ?_ ?_
-    · intro i hi; simp only [L, R, Finset.mem_filter, Finset.mem_range] at hi ⊢; omega
-    · intro i1 h1 i2 h2 heq; simp only [L, Finset.mem_filter, Finset.mem_range] at h1 h2; omega
-    · intro j hj; simp only [L, R, Finset.mem_filter, Finset.mem_range] at hj ⊢
-      exact ⟨n - j, ⟨by omega, by omega⟩, by omega⟩
-    · intro i hi; simp only [L, Finset.mem_filter, Finset.mem_range] at hi
-      exact (hsym i (by omega)).symm
-  change ∑ i ∈ Finset.range (n + 1), t i = _
-  rw [hpart, Finset.sum_union hd1, Finset.sum_union hd2, hLR, ← add_assoc]
-  have hadd2 : ∀ x : ZMod 2, x + x = 0 := by decide
-  rw [hadd2, zero_add]
-  by_cases hev : Even n
-  · rw [if_pos hev]
-    have hM : M = {n / 2} := by
-      ext i; simp only [M, Finset.mem_filter, Finset.mem_range, Finset.mem_singleton]
-      rcases hev with ⟨m, rfl⟩; omega
-    rw [hM, Finset.sum_singleton]
-    dsimp only [t]
-    have hsub : n - n / 2 = n / 2 := by rcases hev with ⟨m, rfl⟩; omega
-    rw [hsub]
-    have hsq : ∀ x : ZMod 2, x * x = x := by decide
-    exact hsq _
-  · rw [if_neg hev]
-    have hM : M = ∅ := by
-      ext i; simp only [M, Finset.mem_filter, Finset.mem_range, Finset.notMem_empty, iff_false]
-      rintro ⟨_, heq⟩; exact hev ⟨i, by omega⟩
-    rw [hM, Finset.sum_empty]
+private theorem coeff_sq_zmod2 (f : PowerSeries (ZMod 2)) (n : ℕ) :
+    coeff n (f ^ 2) = if Even n then coeff (n / 2) f else 0 := by
+  have hs : f ^ 2 = f.expand 2 (by decide) := by
+    simpa [PowerSeries.expand] using (MvPowerSeries.map_frobenius_expand (f := f) 2 (by decide)).symm
+  simp only [hs, PowerSeries.coeff_expand, even_iff_two_dvd]
 
-private lemma odd_iff_zmod2_eq_one (z : ℤ) : Odd z ↔ (z : ZMod 2) = 1 := by
+private theorem pow_two_iff {n : ℕ} (hn : n ≠ 1) :
+    (∃ k : ℕ, n = 2 ^ k) ↔ Even n ∧ ∃ k : ℕ, n / 2 = 2 ^ k := by
   constructor
-  · rintro ⟨k, rfl⟩; push_cast; have h2 : (2 : ZMod 2) = 0 := by decide
-    rw [h2, zero_mul, zero_add]
-  · intro h
-    rcases Int.even_or_odd z with ⟨k, rfl⟩ | hodd
-    · push_cast at h
-      have h2 : (k : ZMod 2) + (k : ZMod 2) = 0 := by
-        generalize (k : ZMod 2) = x; revert x; decide
-      rw [h2] at h; exact absurd h (by decide)
-    · exact hodd
+  · rintro ⟨_ | k, rfl⟩
+    · exact (hn rfl).elim
+    · rw [pow_succ']
+      exact ⟨⟨2 ^ k, by omega⟩, k, by omega⟩
+  · rintro ⟨⟨m, rfl⟩, k, hk⟩
+    exact ⟨k + 1, by rw [pow_succ']; omega⟩
 
 private lemma sq_even (f : Series) (r : ℕ) :
     coeff (2 * r) (f ^ 2) = coeff r f := by
@@ -87,10 +40,11 @@ private lemma sq_odd (f : Series) (r : ℕ) : coeff (2 * r + 1) (f ^ 2) = 0 := b
 private lemma coeff_first {R f : Series} {n : ℕ}
     (h : ∀ i < n, coeff i R = 0) (hf : f.constantCoeff = 1) :
     coeff n (R * f) = coeff n R := by
-  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ]
-  have hs : ∑ i ∈ Finset.range n, coeff i R * coeff (n - i) f = 0 :=
-    Finset.sum_eq_zero fun i hi => by rw [h i (Finset.mem_range.mp hi), zero_mul]
-  simp [hs, coeff_zero_eq_constantCoeff_apply, hf]
+  obtain ⟨u,hu⟩ := X_pow_dvd_iff.mpr h
+  rw [hu, mul_assoc]
+  have first (w : Series) : (X^n*w).coeff n = w.constantCoeff := by
+    simpa [coeff_zero_eq_constantCoeff] using coeff_X_pow_mul w n 0
+  rw [first, first, map_mul, hf, mul_one]
 
 private theorem quadratic (B : Series) (h0 : B.constantCoeff = 1) (h1 : coeff 1 B = 1)
     (hEq : ∀ n : ℕ, 1 < n →
@@ -148,34 +102,19 @@ private theorem quadratic (B : Series) (h0 : B.constantCoeff = 1) (h1 : coeff 1 
 private theorem coeff_power_two (B : Series) (h1 : coeff 1 B = 1) (hB : B = B ^ 2 + X) :
     ∀ n : ℕ, 0 < n → (coeff n B = 1 ↔ ∃ k : ℕ, n = 2 ^ k) := by
   intro n
-  induction n using Nat.strong_induction_on
-  rename_i n ih
-  intro hn
-  by_cases h : n = 1
-  · subst n
-    simp only [h1, true_iff]
-    exact ⟨0, rfl⟩
-  have hc := congrArg (coeff n) hB
-  rw [map_add, coeff_X, if_neg h, add_zero] at hc
-  rw [hc]
-  by_cases he : n % 2 = 0
-  · obtain ⟨r, rfl⟩ : ∃ r, n = 2 * r := ⟨n / 2, by omega⟩
-    rw [sq_even, ih r (by omega) (by omega)]
-    constructor
-    · rintro ⟨k, rfl⟩
-      exact ⟨k + 1, by rw [pow_succ, mul_comm]⟩
-    · rintro ⟨k, hk⟩
-      cases k with
-      | zero => rw [pow_zero] at hk; omega
-      | succ k => exact ⟨k, by rw [pow_succ] at hk; omega⟩
-  · obtain ⟨r, rfl⟩ : ∃ r, n = 2 * r + 1 := ⟨n / 2, by omega⟩
-    rw [sq_odd]
-    constructor
-    · exact fun h => absurd h (by decide)
-    · rintro ⟨k, hk⟩
-      cases k with
-      | zero => rw [pow_zero] at hk; omega
-      | succ k => rw [pow_succ] at hk; omega
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    intro hn
+    by_cases h : n = 1
+    · subst n
+      exact iff_of_true h1 ⟨0, rfl⟩
+    have hc := congrArg (coeff n) hB
+    rw [map_add, coeff_X, if_neg h, add_zero, coeff_sq_zmod2] at hc
+    rw [hc, pow_two_iff h]
+    by_cases he : Even n
+    · rw [if_pos he, ih _ (by omega) (by omega)]
+      simp [he]
+    · simp [he]
 
 end OMA.P_oeis_a396808
 
@@ -194,6 +133,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a396808.main := by
     simp only [map_mul, map_natCast, ← coeff_map, map_pow] at h
     exact h
   intro n hn
-  rw [odd_iff_zmod2_eq_one]
+  rw [← ZMod.intCast_eq_one_iff_odd]
   change coeff n B = 1 ↔ _
   exact coeff_power_two B h1 (quadratic B h0 h1 hmod) n hn
